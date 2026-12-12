@@ -71,7 +71,7 @@ object TextureAtlas {
         val bmp = Bitmap.createBitmap(ATLAS_SIZE, ATLAS_SIZE, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(ATLAS_SIZE * ATLAS_SIZE)
 
-        for (tileIndex in 0 until 30) {
+        for (tileIndex in 0 until 60) {
             val tilePixels = generateTilePixels(tileIndex)
             val tileCol = tileIndex % ATLAS_GRID_SIZE
             val tileRow = tileIndex / ATLAS_GRID_SIZE
@@ -480,7 +480,410 @@ object TextureAtlas {
                     }
                 }
             }
+            30 -> { // 30: Birch Log Side (Creamy white bark with charcoal horizontal knots)
+                val whiteBase = Color.rgb(228, 224, 217)
+                val creamShade = Color.rgb(208, 203, 194)
+                val knotDark = Color.rgb(55, 52, 48)
+                val knotMid = Color.rgb(112, 108, 100)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isDarkKnot = (y == 2 && x in 2..5) || (y == 5 && x in 10..14) ||
+                                (y == 9 && x in 4..8) || (y == 13 && x in 1..4) || (y == 12 && x in 11..13)
+                        val isMidKnot = (y == 3 && x in 3..4) || (y == 8 && x in 12..14) || (y == 14 && x in 6..9)
+                        p[y * 16 + x] = when {
+                            isDarkKnot -> knotDark
+                            isMidKnot -> knotMid
+                            rng.nextInt(4) == 0 -> creamShade
+                            else -> whiteBase
+                        }
+                    }
+                }
+            }
+            31 -> { // 31: Birch Log Top/Bottom
+                val barkEdge = Color.rgb(218, 214, 206)
+                val ringColor = Color.rgb(168, 148, 102)
+                val woodBase = Color.rgb(198, 179, 130)
+                val heart = Color.rgb(148, 128, 86)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val dx = x - 7.5
+                        val dy = y - 7.5
+                        val r = Math.sqrt(dx * dx + dy * dy)
+                        p[y * 16 + x] = when {
+                            r > 6.3 -> barkEdge
+                            r in 4.6..5.4 || r in 2.6..3.2 -> ringColor
+                            r < 1.5 -> heart
+                            else -> woodBase
+                        }
+                    }
+                }
+            }
+            32 -> { // 32: Birch Leaves (Bright lime-green dappled foliage)
+                val leafColors = intArrayOf(
+                    Color.argb(255, 92, 138, 56),
+                    Color.argb(255, 112, 158, 72),
+                    Color.argb(255, 76, 118, 44),
+                    Color.argb(255, 125, 170, 82)
+                )
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isHole = (x % 4 == 1 && y % 4 == 1) || (x % 4 == 3 && y % 4 == 3)
+                        p[y * 16 + x] = if (isHole) Color.argb(0, 0, 0, 0) else leafColors[rng.nextInt(leafColors.size)]
+                    }
+                }
+            }
+            33 -> { // 33: Birch Planks (Pale cream boards)
+                generatePlanksTile(
+                    p, rng,
+                    seam = Color.rgb(148, 134, 94),
+                    dark = Color.rgb(186, 172, 120),
+                    mid = Color.rgb(202, 187, 132),
+                    light = Color.rgb(216, 202, 145)
+                )
+            }
+            34 -> { // 34: Spruce Log Side (Rich dark evergreen bark)
+                val groove = Color.rgb(38, 25, 14)
+                val dark = Color.rgb(55, 37, 20)
+                val mid = Color.rgb(71, 48, 26)
+                val light = Color.rgb(86, 59, 32)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isGroove = (x == 1 || x == 5 || x == 10 || x == 14)
+                        p[y * 16 + x] = when {
+                            isGroove -> if ((y + x) % 3 == 0) groove else dark
+                            (y * 5 + x) % 4 == 0 -> light
+                            else -> mid
+                        }
+                    }
+                }
+            }
+            35 -> { // 35: Spruce Log Top/Bottom
+                val barkEdge = Color.rgb(55, 37, 20)
+                val ringColor = Color.rgb(98, 69, 39)
+                val woodBase = Color.rgb(122, 89, 52)
+                val heart = Color.rgb(84, 58, 32)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val dx = x - 7.5
+                        val dy = y - 7.5
+                        val r = Math.sqrt(dx * dx + dy * dy)
+                        p[y * 16 + x] = when {
+                            r > 6.3 -> barkEdge
+                            r in 4.6..5.4 || r in 2.6..3.2 -> ringColor
+                            r < 1.5 -> heart
+                            else -> woodBase
+                        }
+                    }
+                }
+            }
+            36 -> { // 36: Spruce Leaves (Deep pine needles)
+                val leafColors = intArrayOf(
+                    Color.argb(255, 42, 74, 44),
+                    Color.argb(255, 52, 90, 54),
+                    Color.argb(255, 32, 58, 34),
+                    Color.argb(255, 62, 102, 64)
+                )
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isHole = (x % 4 == 2 && y % 4 == 1) || (x % 4 == 0 && y % 4 == 3)
+                        p[y * 16 + x] = if (isHole) Color.argb(0, 0, 0, 0) else leafColors[rng.nextInt(leafColors.size)]
+                    }
+                }
+            }
+            37 -> { // 37: Spruce Planks (Warm rich brown boards)
+                generatePlanksTile(
+                    p, rng,
+                    seam = Color.rgb(66, 44, 24),
+                    dark = Color.rgb(104, 72, 42),
+                    mid = Color.rgb(118, 82, 48),
+                    light = Color.rgb(132, 94, 56)
+                )
+            }
+            38 -> { // 38: Dark Oak Log Side (Deep espresso bark)
+                val groove = Color.rgb(26, 18, 10)
+                val dark = Color.rgb(42, 29, 17)
+                val mid = Color.rgb(54, 38, 22)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isGroove = (x == 0 || x == 3 || x == 8 || x == 12)
+                        p[y * 16 + x] = if (isGroove) groove else if ((x + y * 3) % 5 == 0) dark else mid
+                    }
+                }
+            }
+            39 -> { // 39: Dark Oak Log Top/Bottom
+                val barkEdge = Color.rgb(40, 28, 16)
+                val ringColor = Color.rgb(62, 42, 23)
+                val woodBase = Color.rgb(78, 53, 30)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val dx = x - 7.5
+                        val dy = y - 7.5
+                        val r = Math.sqrt(dx * dx + dy * dy)
+                        p[y * 16 + x] = when {
+                            r > 6.3 -> barkEdge
+                            r in 4.4..5.2 || r in 2.4..3.1 -> ringColor
+                            else -> woodBase
+                        }
+                    }
+                }
+            }
+            40 -> { // 40: Dark Oak Leaves (Rich dark emerald forest canopy)
+                val leafColors = intArrayOf(
+                    Color.argb(255, 36, 74, 22),
+                    Color.argb(255, 48, 92, 28),
+                    Color.argb(255, 28, 58, 16),
+                    Color.argb(255, 58, 106, 36)
+                )
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isHole = (x % 4 == 1 && y % 4 == 2) || (x % 4 == 3 && y % 4 == 0)
+                        p[y * 16 + x] = if (isHole) Color.argb(0, 0, 0, 0) else leafColors[rng.nextInt(leafColors.size)]
+                    }
+                }
+            }
+            41 -> { // 41: Dark Oak Planks (Deep chocolate boards)
+                generatePlanksTile(
+                    p, rng,
+                    seam = Color.rgb(34, 21, 11),
+                    dark = Color.rgb(62, 40, 21),
+                    mid = Color.rgb(72, 47, 25),
+                    light = Color.rgb(84, 55, 30)
+                )
+            }
+            42 -> { // 42: Chest Top/Bottom (Framed oak chest lid)
+                val frame = Color.rgb(58, 40, 18)
+                val darkWood = Color.rgb(132, 92, 42)
+                val midWood = Color.rgb(164, 116, 54)
+                val lightWood = Color.rgb(184, 134, 66)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isOuter = (x == 0 || x == 15 || y == 0 || y == 15)
+                        val isInnerTrim = (x == 1 || x == 14 || y == 1 || y == 14)
+                        p[y * 16 + x] = when {
+                            isOuter -> frame
+                            isInnerTrim -> darkWood
+                            (x + y) % 5 == 0 -> lightWood
+                            else -> midWood
+                        }
+                    }
+                }
+            }
+            43 -> { // 43: Chest Side (Oak panels + lid seam)
+                val frame = Color.rgb(58, 40, 18)
+                val darkWood = Color.rgb(122, 84, 38)
+                val midWood = Color.rgb(160, 112, 52)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isBorder = (x == 0 || x == 15 || y == 0 || y == 15 || y == 5)
+                        p[y * 16 + x] = when {
+                            isBorder -> frame
+                            y == 4 || y == 6 -> darkWood
+                            else -> midWood
+                        }
+                    }
+                }
+            }
+            44 -> { // 44: Chest Front (Lid seam + silver/gold clasp latch)
+                val frame = Color.rgb(58, 40, 18)
+                val darkWood = Color.rgb(122, 84, 38)
+                val midWood = Color.rgb(164, 116, 54)
+                val latchSilver = Color.rgb(218, 222, 226)
+                val latchShade = Color.rgb(138, 144, 152)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isLatch = (x in 6..9 && y in 4..7)
+                        val isLatchCore = (x in 7..8 && y in 5..6)
+                        val isBorder = (x == 0 || x == 15 || y == 0 || y == 15 || y == 5)
+                        p[y * 16 + x] = when {
+                            isLatchCore -> latchSilver
+                            isLatch -> latchShade
+                            isBorder -> frame
+                            y == 4 || y == 6 -> darkWood
+                            else -> midWood
+                        }
+                    }
+                }
+            }
+            45 -> { // 45: Crafting Table Top (Classic 3x3 crafting grid)
+                val borderWood = Color.rgb(108, 72, 36)
+                val gridLine = Color.rgb(66, 42, 18)
+                val squareLight = Color.rgb(172, 128, 76)
+                val squareMid = Color.rgb(154, 112, 62)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isOuter = (x in 0..1 || x in 14..15 || y in 0..1 || y in 14..15)
+                        val isGrid = (!isOuter) && ((x - 2) % 4 == 3 || (y - 2) % 4 == 3)
+                        p[y * 16 + x] = when {
+                            isOuter -> borderWood
+                            isGrid -> gridLine
+                            (x + y) % 2 == 0 -> squareLight
+                            else -> squareMid
+                        }
+                    }
+                }
+            }
+            46, 47 -> { // 46/47: Crafting Table Side & Front (Oak planks with tools)
+                val frame = Color.rgb(88, 58, 28)
+                val wood = Color.rgb(152, 112, 66)
+                val ironTool = Color.rgb(198, 204, 210)
+                val darkIron = Color.rgb(108, 114, 120)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isFrame = (y in 0..2 || x == 0 || x == 15 || y == 15)
+                        val isSaw = (x in 3..5 && y in 5..11)
+                        val isHammer = (x in 9..13 && y in 5..7) || (x == 11 && y in 8..12)
+                        p[y * 16 + x] = when {
+                            isFrame -> frame
+                            isSaw -> ironTool
+                            isHammer -> if (y <= 7) darkIron else frame
+                            else -> wood
+                        }
+                    }
+                }
+            }
+            48 -> { // 48: Furnace Top/Bottom (Framed stone slab)
+                val border = Color.rgb(74, 74, 74)
+                val stone = Color.rgb(114, 114, 114)
+                val light = Color.rgb(138, 138, 138)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isEdge = (x == 0 || x == 15 || y == 0 || y == 15)
+                        p[y * 16 + x] = if (isEdge) border else if ((x * 3 + y) % 5 == 0) light else stone
+                    }
+                }
+            }
+            49 -> { // 49: Furnace Side (Tiled stone masonry)
+                val dark = Color.rgb(66, 66, 66)
+                val mid = Color.rgb(112, 112, 112)
+                val light = Color.rgb(136, 136, 136)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isSeam = (y == 0 || y == 7 || y == 15 || (x == 8 && y < 8) || (x == 4 && y >= 8))
+                        p[y * 16 + x] = if (isSeam) dark else if (rng.nextInt(4) == 0) light else mid
+                    }
+                }
+            }
+            50 -> { // 50: Furnace Front (Stone arch + dark hearth + ember bed)
+                val dark = Color.rgb(64, 64, 64)
+                val stone = Color.rgb(116, 116, 116)
+                val mouth = Color.rgb(26, 24, 24)
+                val ember = Color.rgb(168, 72, 24)
+                for (y in 0 until TILE_PIXELS) {
+                    for (x in 0 until TILE_PIXELS) {
+                        val isTopVent = (y in 3..5 && x in 4..11)
+                        val isArch = (y in 9..14 && x in 4..11) && !(y == 9 && (x == 4 || x == 11))
+                        val isEmber = (y == 14 && x in 5..10 && (x + y) % 2 == 0)
+                        val isBorder = (x == 0 || x == 15 || y == 0 || y == 15 || y == 7)
+                        p[y * 16 + x] = when {
+                            isEmber -> ember
+                            isArch || isTopVent -> mouth
+                            isBorder -> dark
+                            else -> stone
+                        }
+                    }
+                }
+            }
+            51 -> { // 51: Stone Bricks (Chiseled gray brick masonry)
+                val mortar = Color.rgb(74, 74, 74)
+                val brickMid = Color.rgb(124, 124, 124)
+                val brickLight = Color.rgb(144, 144, 144)
+                val brickDark = Color.rgb(104, 104, 104)
+                for (y in 0 until TILE_PIXELS) {
+                    val row = y / 4
+                    val offset = if (row % 2 == 0) 0 else 4
+                    val isH = (y % 4 == 3)
+                    for (x in 0 until TILE_PIXELS) {
+                        val isV = ((x + offset) % 8 == 7)
+                        p[y * 16 + x] = when {
+                            isH || isV -> mortar
+                            y % 4 == 0 -> brickLight
+                            (x + y) % 5 == 0 -> brickDark
+                            else -> brickMid
+                        }
+                    }
+                }
+            }
+            52 -> generateOreTile(p, rng, Color.rgb(34, 34, 34), Color.rgb(52, 52, 52))       // Coal Ore
+            53 -> generateOreTile(p, rng, Color.rgb(212, 168, 134), Color.rgb(164, 122, 92))  // Iron Ore
+            54 -> generateOreTile(p, rng, Color.rgb(248, 212, 58), Color.rgb(206, 154, 24))   // Gold Ore
+            55 -> generateOreTile(p, rng, Color.rgb(66, 236, 232), Color.rgb(32, 184, 188))   // Diamond Ore
+            56 -> generateMineralBlockTile(
+                p,
+                outer = Color.rgb(176, 176, 176),
+                bevelLight = Color.rgb(242, 242, 242),
+                mid = Color.rgb(218, 218, 218),
+                bevelDark = Color.rgb(148, 148, 148)
+            ) // Iron Block
+            57 -> generateMineralBlockTile(
+                p,
+                outer = Color.rgb(204, 152, 24),
+                bevelLight = Color.rgb(255, 240, 118),
+                mid = Color.rgb(246, 206, 52),
+                bevelDark = Color.rgb(186, 134, 16)
+            ) // Gold Block
+            58 -> generateMineralBlockTile(
+                p,
+                outer = Color.rgb(42, 176, 176),
+                bevelLight = Color.rgb(164, 250, 248),
+                mid = Color.rgb(92, 228, 224),
+                bevelDark = Color.rgb(36, 156, 156)
+            ) // Diamond Block
         }
         return p
+    }
+
+    private fun generatePlanksTile(p: IntArray, rng: Random, seam: Int, dark: Int, mid: Int, light: Int) {
+        for (y in 0 until TILE_PIXELS) {
+            val isH = (y == 3 || y == 7 || y == 11 || y == 15)
+            for (x in 0 until TILE_PIXELS) {
+                val isV = (y < 4 && x == 8) ||
+                        (y in 4..7 && (x == 3 || x == 13)) ||
+                        (y in 8..11 && x == 9) ||
+                        (y in 12..15 && (x == 4 || x == 14))
+                p[y * 16 + x] = if (isH || isV) seam else when (rng.nextInt(3)) {
+                    0 -> light
+                    1 -> dark
+                    else -> mid
+                }
+            }
+        }
+    }
+
+    private fun generateOreTile(p: IntArray, rng: Random, oreBright: Int, oreShade: Int) {
+        val stoneColors = intArrayOf(
+            Color.rgb(115, 115, 115),
+            Color.rgb(98, 98, 98),
+            Color.rgb(132, 132, 132)
+        )
+        for (i in p.indices) {
+            p[i] = stoneColors[rng.nextInt(stoneColors.size)]
+        }
+        // Classic Minecraft scattered mineral flecks embedded in stone
+        val flecks = arrayOf(
+            3 to 3, 4 to 3, 4 to 4,
+            10 to 2, 11 to 2, 11 to 3, 12 to 3,
+            6 to 7, 7 to 7, 7 to 8, 8 to 8,
+            2 to 10, 3 to 10, 3 to 11,
+            11 to 11, 12 to 11, 12 to 12, 13 to 12,
+            7 to 13, 8 to 13, 8 to 14
+        )
+        for ((idx, pt) in flecks.withIndex()) {
+            val (x, y) = pt
+            p[y * 16 + x] = if (idx % 3 == 0) oreShade else oreBright
+        }
+    }
+
+    private fun generateMineralBlockTile(p: IntArray, outer: Int, bevelLight: Int, mid: Int, bevelDark: Int) {
+        for (y in 0 until TILE_PIXELS) {
+            for (x in 0 until TILE_PIXELS) {
+                p[y * 16 + x] = when {
+                    x == 0 || x == 15 || y == 0 || y == 15 -> outer
+                    x == 1 || y == 1 -> bevelLight
+                    x == 14 || y == 14 -> bevelDark
+                    (x in 3..5 && y in 3..5) -> bevelLight
+                    else -> mid
+                }
+            }
+        }
     }
 }

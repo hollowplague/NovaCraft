@@ -86,4 +86,42 @@ class PerlinNoise(seed: Long = 1337L) {
 
         return total / maxValue
     }
+
+    /**
+     * 3D Perlin noise for carving natural winding underground caves and tunnels.
+     */
+    fun noise3D(x: Float, y: Float, z: Float): Float {
+        val X = floor(x).toInt() and 255
+        val Y = floor(y).toInt() and 255
+        val Z = floor(z).toInt() and 255
+
+        val xf = x - floor(x)
+        val yf = y - floor(y)
+        val zf = z - floor(z)
+
+        val u = fade(xf)
+        val v = fade(yf)
+        val w = fade(zf)
+
+        val a = p[X] + Y
+        val aa = p[a] + Z
+        val ab = p[a + 1] + Z
+        val b = p[X + 1] + Y
+        val ba = p[b] + Z
+        val bb = p[b + 1] + Z
+
+        return lerp(
+            w,
+            lerp(
+                v,
+                lerp(u, grad3D(p[aa], xf, yf, zf), grad3D(p[ba], xf - 1f, yf, zf)),
+                lerp(u, grad3D(p[ab], xf, yf - 1f, zf), grad3D(p[bb], xf - 1f, yf - 1f, zf))
+            ),
+            lerp(
+                v,
+                lerp(u, grad3D(p[aa + 1], xf, yf, zf - 1f), grad3D(p[ba + 1], xf - 1f, yf, zf - 1f)),
+                lerp(u, grad3D(p[ab + 1], xf, yf - 1f, zf - 1f), grad3D(p[bb + 1], xf - 1f, yf - 1f, zf - 1f))
+            )
+        )
+    }
 }

@@ -176,6 +176,7 @@ class ViewmodelRenderer {
         val topUV = TextureAtlas.getTileUV(block.topTex)
         val bottomUV = TextureAtlas.getTileUV(block.bottomTex)
         val sideUV = TextureAtlas.getTileUV(block.sideTex)
+        val frontUV = TextureAtlas.getTileUV(block.frontTex)
 
         // Top (+Y)
         addQuad(list,
@@ -199,7 +200,7 @@ class ViewmodelRenderer {
             cx - s, cy + s, cz + s,
             cx - s, cy - s, cz + s,
             cx + s, cy - s, cz + s,
-            0f, 0f, 1f, sideUV, 0.82f
+            0f, 0f, 1f, frontUV, 0.82f
         )
         // South (-Z)
         addQuad(list,

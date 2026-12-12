@@ -36,6 +36,7 @@ import com.example.game.ui.CreateWorldScreen
 import com.example.game.ui.CreativeInventoryDialog
 import com.example.game.ui.GameControlsOverlay
 import com.example.game.ui.GameSettingsDialog
+import com.example.game.ui.InventorySlotRef
 import com.example.game.ui.MainMenuScreen
 import com.example.game.ui.WorldsScreen
 import com.example.ui.theme.MyApplicationTheme
@@ -165,8 +166,9 @@ fun NovaCraftApp(
     // Active world state
     var activeWorldData by remember { mutableStateOf<WorldSaveData?>(null) }
 
-    // Hotbar state (9 slots)
+    // Hotbar state (9 slots) & Chest main inventory state (27 slots)
     var hotbarSlots by remember { mutableStateOf(List(9) { BlockType.AIR }) }
+    var mainInventorySlots by remember { mutableStateOf(List(27) { BlockType.AIR }) }
     var selectedSlotIndex by remember { mutableIntStateOf(0) }
 
     // Dialogs
@@ -189,6 +191,7 @@ fun NovaCraftApp(
             playerYaw = player.yaw,
             playerPitch = player.pitch,
             hotbar = hotbarSlots,
+            mainInventory = mainInventorySlots,
             blockDeltas = HashMap(world.blockDeltas)
         )
         WorldSaveManager.saveWorldData(context, updated)
@@ -240,6 +243,11 @@ fun NovaCraftApp(
         renderer.currentHeldBlock = hotbarSlots.getOrElse(selectedSlotIndex) { BlockType.AIR }
     }
 
+    // Toggle live 3D rotating panorama background on menu screens vs first-person gameplay
+    LaunchedEffect(currentScreen) {
+        renderer.isPanoramaMode = (currentScreen != AppScreen.IN_GAME)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         // ---------------- 1. 3D OPENGL SURFACE VIEW (Always active underneath) ----------------
         AndroidView(
@@ -289,8 +297,9 @@ fun NovaCraftApp(
                         player.velY = 0f
                         player.velZ = 0f
 
-                        // Restore hotbar
+                        // Restore hotbar & Chest main inventory
                         hotbarSlots = data.hotbar
+                        mainInventorySlots = data.mainInventory
                         selectedSlotIndex = 0
                         renderer.currentHeldBlock = hotbarSlots.getOrElse(0) { BlockType.AIR }
 
@@ -325,6 +334,7 @@ fun NovaCraftApp(
                         player.velZ = 0f
 
                         hotbarSlots = newWorldData.hotbar
+                        mainInventorySlots = newWorldData.mainInventory
                         selectedSlotIndex = 0
                         renderer.currentHeldBlock = BlockType.AIR
 
@@ -352,10 +362,11 @@ fun NovaCraftApp(
                     onOpenSettings = { showSettingsDialog = true }
                 )
 
-                // Overhauled Bedrock Creative Inventory Dialog
+                // Overhauled Bedrock Creative & Chest Inventory Dialog
                 if (showInventoryDialog) {
                     CreativeInventoryDialog(
                         hotbarSlots = hotbarSlots,
+                        mainInventorySlots = mainInventorySlots,
                         selectedHotbarIndex = selectedSlotIndex,
                         onSelectHotbarIndex = { slotIdx ->
                             selectedSlotIndex = slotIdx
@@ -368,6 +379,54 @@ fun NovaCraftApp(
                                 hotbarSlots = updated
                                 if (slotIdx == selectedSlotIndex) {
                                     renderer.currentHeldBlock = block
+                                }
+                            }
+                        },
+                        onSwapOrMoveSlots = { fromRef, toRef ->
+                            if (fromRef != toRef) {
+                                val nextHotbar = hotbarSlots.toMutableList()
+                                val nextMain = mainInventorySlots.toMutableList()
+
+                                fun getSlot(ref: InventorySlotRef): BlockType = when (ref) {
+                                    is InventorySlotRef.Hotbar -> nextHotbar.getOrElse(ref.index) { BlockType.AIR }
+                                    is InventorySlotRef.Main -> nextMain.getOrElse(ref.index) { BlockType.AIR }
+                                }
+
+                                fun setSlot(ref: InventorySlotRef, block: BlockType) {
+                                    when (ref) {
+                                        is InventorySlotRef.Hotbar -> if (ref.index in nextHotbar.indices) nextHotbar[ref.index] = block
+                                        is InventorySlotRef.Main -> if (ref.index in nextMain.indices) nextMain[ref.index] = block
+                                    }
+                                }
+
+                                val fromBlock = getSlot(fromRef)
+                                val toBlock = getSlot(toRef)
+                                setSlot(fromRef, toBlock)
+                                setSlot(toRef, fromBlock)
+
+                                hotbarSlots = nextHotbar
+                                mainInventorySlots = nextMain
+                                renderer.currentHeldBlock = nextHotbar.getOrElse(selectedSlotIndex) { BlockType.AIR }
+                            }
+                        },
+                        onAssignCatalogToSlotRef = { targetRef, block ->
+                            when (targetRef) {
+                                is InventorySlotRef.Hotbar -> {
+                                    val nextHotbar = hotbarSlots.toMutableList()
+                                    if (targetRef.index in nextHotbar.indices) {
+                                        nextHotbar[targetRef.index] = block
+                                        hotbarSlots = nextHotbar
+                                        if (targetRef.index == selectedSlotIndex) {
+                                            renderer.currentHeldBlock = block
+                                        }
+                                    }
+                                }
+                                is InventorySlotRef.Main -> {
+                                    val nextMain = mainInventorySlots.toMutableList()
+                                    if (targetRef.index in nextMain.indices) {
+                                        nextMain[targetRef.index] = block
+                                        mainInventorySlots = nextMain
+                                    }
                                 }
                             }
                         },

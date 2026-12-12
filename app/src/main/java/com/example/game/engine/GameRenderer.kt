@@ -36,6 +36,10 @@ class GameRenderer(
     var timeOfDay = 0.45f
     var isTimeFlowing = false
 
+    // Main Menu 3D Panorama Camera Mode
+    @Volatile var isPanoramaMode = true
+    private var panoramaAngle = 0f
+
     // State exposed to HUD overlay
     @Volatile var fps = 60
     @Volatile var currentRaycastHit: RaycastHit? = null
@@ -216,7 +220,8 @@ class GameRenderer(
 
     override fun onDrawFrame(gl: GL10?) {
         val now = System.nanoTime()
-        val deltaSec = (now - lastFrameTimeNanos) / 1_000_000_000.0f
+        val rawDelta = (now - lastFrameTimeNanos) / 1_000_000_000.0f
+        val deltaSec = rawDelta.coerceIn(0f, 0.1f)
         lastFrameTimeNanos = now
 
         // FPS calculation
@@ -228,58 +233,68 @@ class GameRenderer(
             fpsTimer = nowMs
         }
 
-        // Continuous 10-minute automatic day/night cycle (600s)
-        timeOfDay = (timeOfDay + deltaSec / 600.0f) % 1.0f
+        val panoramaActive = isPanoramaMode
 
-        // Update player movement & particle physics
-        player.update(world, deltaSec)
-        particleSystem.update(deltaSec, world)
+        if (panoramaActive) {
+            // Keep bright daylight and smoothly orbit scenic terrain behind the title menu
+            timeOfDay = 0.48f
+            panoramaAngle = (panoramaAngle + deltaSec * 0.14f) % (2.0 * Math.PI).toFloat()
+            currentRaycastHit = null
+            if (isMining) stopMining()
+        } else {
+            // Continuous 10-minute automatic day/night cycle (600s)
+            timeOfDay = (timeOfDay + deltaSec / 600.0f) % 1.0f
 
-        // Process raycasting from player eye along look vector
-        val forward = player.getForwardVector()
-        val hit = world.raycast(
-            player.eyeX, player.eyeY, player.eyeZ,
-            forward[0], forward[1], forward[2],
-            maxDistance = 6.5f
-        )
-        currentRaycastHit = hit
+            // Update player movement & particle physics
+            player.update(world, deltaSec)
+            particleSystem.update(deltaSec, world)
 
-        // Process progressive MCPE block destruction on the targeted block
-        if (isMining) {
-            val targetHit = currentMiningHit
-            if (targetHit != null) {
-                val currentBlock = world.getBlock(targetHit.hitX, targetHit.hitY, targetHit.hitZ)
-                // Check if block still exists and player is within reach
-                val dx = (targetHit.hitX + 0.5f) - player.eyeX
-                val dy = (targetHit.hitY + 0.5f) - player.eyeY
-                val dz = (targetHit.hitZ + 0.5f) - player.eyeZ
-                val distSq = dx * dx + dy * dy + dz * dz
+            // Process raycasting from player eye along look vector
+            val forward = player.getForwardVector()
+            val hit = world.raycast(
+                player.eyeX, player.eyeY, player.eyeZ,
+                forward[0], forward[1], forward[2],
+                maxDistance = 6.5f
+            )
+            currentRaycastHit = hit
 
-                if (currentBlock != BlockType.AIR && distSq <= 7.0f * 7.0f) {
-                    swingCooldown += deltaSec
-                    if (swingCooldown >= 0.22f) {
-                        swingCooldown = 0f
-                        viewmodelRenderer.triggerSwing()
-                    }
+            // Process progressive MCPE block destruction on the targeted block
+            if (isMining) {
+                val targetHit = currentMiningHit
+                if (targetHit != null) {
+                    val currentBlock = world.getBlock(targetHit.hitX, targetHit.hitY, targetHit.hitZ)
+                    // Check if block still exists and player is within reach
+                    val dx = (targetHit.hitX + 0.5f) - player.eyeX
+                    val dy = (targetHit.hitY + 0.5f) - player.eyeY
+                    val dz = (targetHit.hitZ + 0.5f) - player.eyeZ
+                    val distSq = dx * dx + dy * dy + dz * dz
 
-                    currentMiningTime += deltaSec
-                    val maxDuration = targetHit.block.breakTimeSec
-                    miningProgress = (currentMiningTime / maxDuration).coerceIn(0f, 1f)
-                    miningStage = (miningProgress * 9.99f).toInt().coerceIn(0, 9)
-                    onMiningProgress?.invoke(true, miningProgress)
+                    if (currentBlock != BlockType.AIR && distSq <= 7.0f * 7.0f) {
+                        swingCooldown += deltaSec
+                        if (swingCooldown >= 0.22f) {
+                            swingCooldown = 0f
+                            viewmodelRenderer.triggerSwing()
+                        }
 
-                    if (miningProgress >= 1.0f) {
-                        val brokenBlock = targetHit.block
-                        world.setBlock(targetHit.hitX, targetHit.hitY, targetHit.hitZ, BlockType.AIR)
-                        particleSystem.spawnBlockBreak(targetHit.hitX.toFloat(), targetHit.hitY.toFloat(), targetHit.hitZ.toFloat(), brokenBlock)
-                        onBlockMined?.invoke()
+                        currentMiningTime += deltaSec
+                        val maxDuration = targetHit.block.breakTimeSec
+                        miningProgress = (currentMiningTime / maxDuration).coerceIn(0f, 1f)
+                        miningStage = (miningProgress * 9.99f).toInt().coerceIn(0, 9)
+                        onMiningProgress?.invoke(true, miningProgress)
+
+                        if (miningProgress >= 1.0f) {
+                            val brokenBlock = targetHit.block
+                            world.setBlock(targetHit.hitX, targetHit.hitY, targetHit.hitZ, BlockType.AIR)
+                            particleSystem.spawnBlockBreak(targetHit.hitX.toFloat(), targetHit.hitY.toFloat(), targetHit.hitZ.toFloat(), brokenBlock)
+                            onBlockMined?.invoke()
+                            stopMining()
+                        }
+                    } else {
                         stopMining()
                     }
                 } else {
                     stopMining()
                 }
-            } else {
-                stopMining()
             }
         }
 
@@ -290,38 +305,61 @@ class GameRenderer(
         GLES20.glClearColor(skyR, skyG, skyB, 1.0f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
-        // Compute realistic camera head bobbing based on player movement
-        val horizSpeedSq = player.velX * player.velX + player.velZ * player.velZ
-        val isMovingOnGround = horizSpeedSq > 0.05f && player.isOnGround && !player.isFlying
+        val camX: Float
+        val camY: Float
+        val camZ: Float
 
-        val targetIntensity = if (isMovingOnGround) 1.0f else 0.0f
-        camBobIntensity += (targetIntensity - camBobIntensity) * (deltaSec * 8.0f).coerceIn(0f, 1f)
+        if (panoramaActive) {
+            val centerX = 8.0f
+            val centerZ = 8.0f
+            val orbitRadius = 15.0f
+            camX = centerX + sin(panoramaAngle) * orbitRadius
+            camZ = centerZ + cos(panoramaAngle) * orbitRadius
+            val surfaceAtCam = world.getTopSolidBlockY(camX.toInt(), camZ.toInt()).toFloat()
+            camY = maxOf(surfaceAtCam + 10.5f, 34.0f)
 
-        if (camBobIntensity > 0.005f) {
-            val speed = sqrt(horizSpeedSq).coerceIn(1.0f, 7.5f)
-            camBobTimer += deltaSec * speed * 1.8f
+            val lookTargetY = world.getTopSolidBlockY(8, 8).toFloat().coerceIn(20.0f, 28.0f)
+            Matrix.setLookAtM(
+                viewMatrix, 0,
+                camX, camY, camZ,
+                centerX, lookTargetY, centerZ,
+                0f, 1f, 0f
+            )
+        } else {
+            // Compute realistic camera head bobbing based on player movement
+            val horizSpeedSq = player.velX * player.velX + player.velZ * player.velZ
+            val isMovingOnGround = horizSpeedSq > 0.05f && player.isOnGround && !player.isFlying
+
+            val targetIntensity = if (isMovingOnGround) 1.0f else 0.0f
+            camBobIntensity += (targetIntensity - camBobIntensity) * (deltaSec * 8.0f).coerceIn(0f, 1f)
+
+            if (camBobIntensity > 0.005f) {
+                val speed = sqrt(horizSpeedSq).coerceIn(1.0f, 7.5f)
+                camBobTimer += deltaSec * speed * 1.8f
+            }
+
+            val rightVec = player.getRightVector()
+            val forward = player.getForwardVector()
+            val stepDip = -kotlin.math.abs(cos(camBobTimer)) * 0.032f * camBobIntensity
+            val stepSway = sin(camBobTimer) * 0.018f * camBobIntensity
+            val rollAngle = sin(camBobTimer) * 0.0075f * camBobIntensity // subtle realistic head roll tilt (~0.43 deg)
+
+            camX = player.eyeX + rightVec[0] * stepSway
+            camY = player.eyeY + stepDip
+            camZ = player.eyeZ + rightVec[2] * stepSway
+
+            val upX = -sin(rollAngle) * rightVec[0]
+            val upY = cos(rollAngle)
+            val upZ = -sin(rollAngle) * rightVec[2]
+
+            // Compute View Matrix from player orientation with realistic head bobbing
+            Matrix.setLookAtM(
+                viewMatrix, 0,
+                camX, camY, camZ,
+                camX + forward[0], camY + forward[1], camZ + forward[2],
+                upX, upY, upZ
+            )
         }
-
-        val rightVec = player.getRightVector()
-        val stepDip = -kotlin.math.abs(cos(camBobTimer)) * 0.032f * camBobIntensity
-        val stepSway = sin(camBobTimer) * 0.018f * camBobIntensity
-        val rollAngle = sin(camBobTimer) * 0.0075f * camBobIntensity // subtle realistic head roll tilt (~0.43 deg)
-
-        val bobEyeX = player.eyeX + rightVec[0] * stepSway
-        val bobEyeY = player.eyeY + stepDip
-        val bobEyeZ = player.eyeZ + rightVec[2] * stepSway
-
-        val upX = -sin(rollAngle) * rightVec[0]
-        val upY = cos(rollAngle)
-        val upZ = -sin(rollAngle) * rightVec[2]
-
-        // Compute View Matrix from player orientation with realistic head bobbing
-        Matrix.setLookAtM(
-            viewMatrix, 0,
-            bobEyeX, bobEyeY, bobEyeZ,
-            bobEyeX + forward[0], bobEyeY + forward[1], bobEyeZ + forward[2],
-            upX, upY, upZ
-        )
 
         // Compute MVP matrix and invert for screen-space touch raycasting
         Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, viewMatrix, 0)
@@ -340,11 +378,11 @@ class GameRenderer(
         var rebuilt = 0
         val dirtyChunks = world.getAllChunks().filter { it.isDirty }
         if (dirtyChunks.isNotEmpty()) {
-            val playerChunkX = (player.posX / Chunk.WIDTH).toInt()
-            val playerChunkZ = (player.posZ / Chunk.DEPTH).toInt()
+            val refChunkX = (camX / Chunk.WIDTH).toInt()
+            val refChunkZ = (camZ / Chunk.DEPTH).toInt()
             val sorted = dirtyChunks.sortedBy { chunk ->
-                val dx = chunk.chunkX - playerChunkX
-                val dz = chunk.chunkZ - playerChunkZ
+                val dx = chunk.chunkX - refChunkX
+                val dz = chunk.chunkZ - refChunkZ
                 dx * dx + dz * dz
             }
             for (chunk in sorted) {
@@ -357,7 +395,7 @@ class GameRenderer(
         // ---------------- PASS 1: OPAQUE VOXELS ----------------
         GLES20.glUseProgram(shader.programId)
         GLES20.glUniformMatrix4fv(shader.uMVPMatrixLoc, 1, false, mvpMatrix, 0)
-        GLES20.glUniform3f(shader.uCameraPosLoc, player.eyeX, player.eyeY, player.eyeZ)
+        GLES20.glUniform3f(shader.uCameraPosLoc, camX, camY, camZ)
         GLES20.glUniform3f(shader.uSunDirLoc, sunDirX, sunDirY, sunDirZ)
         GLES20.glUniform3f(shader.uSunColorLoc, sunR, sunG, sunB)
         GLES20.glUniform3f(shader.uAmbientColorLoc, ambR, ambG, ambB)
@@ -414,17 +452,19 @@ class GameRenderer(
         GLES20.glDisable(GLES20.GL_BLEND)
 
         // ---------------- PASS 4: FIRST-PERSON 3D HAND & HELD BLOCK ----------------
-        val isMoving = (player.velX * player.velX + player.velZ * player.velZ) > 0.05f
-        viewmodelRenderer.update(deltaSec, isMoving && player.isOnGround && !player.isFlying)
-        viewmodelRenderer.render(
-            shader,
-            textureId,
-            currentHeldBlock,
-            currentAspect,
-            floatArrayOf(sunDirX, sunDirY, sunDirZ),
-            floatArrayOf(sunR, sunG, sunB),
-            floatArrayOf(ambR, ambG, ambB)
-        )
+        if (!panoramaActive) {
+            val isMoving = (player.velX * player.velX + player.velZ * player.velZ) > 0.05f
+            viewmodelRenderer.update(deltaSec, isMoving && player.isOnGround && !player.isFlying)
+            viewmodelRenderer.render(
+                shader,
+                textureId,
+                currentHeldBlock,
+                currentAspect,
+                floatArrayOf(sunDirX, sunDirY, sunDirZ),
+                floatArrayOf(sunR, sunG, sunB),
+                floatArrayOf(ambR, ambG, ambB)
+            )
+        }
     }
 
     private fun drawChunkBuffer(buffer: java.nio.FloatBuffer, count: Int) {

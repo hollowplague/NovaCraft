@@ -155,7 +155,7 @@ class Chunk(val chunkX: Int, val chunkZ: Int) {
                     // NORTH Face (+Z) - 0.8 diffuse
                     val northBlock = getNeighborBlock(world, x, y, z, 0, 0, 1, worldBaseX, worldBaseZ)
                     if (shouldRenderFace(block, northBlock)) {
-                        val uv = TextureAtlas.getTileUV(block.sideTex)
+                        val uv = TextureAtlas.getTileUV(block.frontTex)
                         addQuad(
                             targetList,
                             wx + 1f, wy + 1f, wz + 1f,  // TL

@@ -50,7 +50,7 @@ private fun renderIsometricBlockBitmap(block: BlockType): Bitmap {
 
     val topPixels = TextureAtlas.getTilePixels(block.topTex)
     val sidePixels = TextureAtlas.getTilePixels(block.sideTex)
-    val bottomPixels = TextureAtlas.getTilePixels(block.bottomTex)
+    val frontPixels = TextureAtlas.getTilePixels(block.frontTex)
 
     val pixels = IntArray(iconSize * iconSize) { 0 }
 
@@ -98,7 +98,7 @@ private fun renderIsometricBlockBitmap(block: BlockType): Bitmap {
     // 3. RIGHT FACE: u from 0..15, y from 0..15 (Diffuse, 80% brightness, factor = 0.80)
     for (y in 0 until 16) {
         for (u in 0 until 16) {
-            val color = sidePixels[y * 16 + u]
+            val color = frontPixels[y * 16 + u]
             if ((color ushr 24) == 0) continue
 
             // Right side plane:

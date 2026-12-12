@@ -22,6 +22,7 @@ data class WorldSaveData(
     val playerYaw: Float,
     val playerPitch: Float,
     val hotbar: List<BlockType>,
+    val mainInventory: List<BlockType> = List(27) { BlockType.AIR },
     val blockDeltas: Map<String, Byte> // "x,y,z" -> blockTypeId
 )
 
@@ -128,6 +129,7 @@ object WorldSaveManager {
             playerYaw = 0f,
             playerPitch = 0f,
             hotbar = List(9) { BlockType.AIR },
+            mainInventory = List(27) { BlockType.AIR },
             blockDeltas = emptyMap()
         )
 
@@ -204,6 +206,16 @@ object WorldSaveManager {
             }
             while (hotbarList.size < 9) hotbarList.add(BlockType.AIR)
 
+            val mainInvList = mutableListOf<BlockType>()
+            val mainInvArr = root.optJSONArray("mainInventory")
+            if (mainInvArr != null) {
+                for (i in 0 until mainInvArr.length()) {
+                    val name = mainInvArr.getString(i)
+                    mainInvList.add(try { BlockType.valueOf(name) } catch (_: Exception) { BlockType.AIR })
+                }
+            }
+            while (mainInvList.size < 27) mainInvList.add(BlockType.AIR)
+
             val deltas = mutableMapOf<String, Byte>()
             val deltasObj = root.optJSONObject("deltas")
             if (deltasObj != null) {
@@ -221,7 +233,8 @@ object WorldSaveManager {
                 playerZ = pz,
                 playerYaw = pyaw,
                 playerPitch = ppitch,
-                hotbar = hotbarList,
+                hotbar = hotbarList.take(9),
+                mainInventory = mainInvList.take(27),
                 blockDeltas = deltas
             )
         } catch (e: Exception) {
@@ -265,6 +278,12 @@ object WorldSaveManager {
                 hotbarArr.put(b.name)
             }
             root.put("hotbar", hotbarArr)
+
+            val mainInvArr = JSONArray()
+            for (b in data.mainInventory) {
+                mainInvArr.put(b.name)
+            }
+            root.put("mainInventory", mainInvArr)
 
             val deltasObj = JSONObject()
             for ((key, byteVal) in data.blockDeltas) {

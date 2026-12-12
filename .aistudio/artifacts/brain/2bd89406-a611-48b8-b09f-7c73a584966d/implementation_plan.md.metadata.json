@@ -1,6 +1,0 @@
-{
-  "summary": "Implementation plan for NovaCraft Update 1.1.5: Adding a full Minecraft-style Worlds management system with New World creation (Seed, Flat/Infinite types), local JSON world auto-saving, redesigned Creative Inventory with category tabs and hand inventory, Title Screen polish, and signed release APK build novacraft-1.1.5.apk.",
-  "updatedAt": "2026-11-05T11:54:16.210506877Z",
-  "requestFeedback": true,
-  "userFacing": true
-}
